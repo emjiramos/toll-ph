@@ -23,6 +23,11 @@
   var HISTORY_DELAY_MS = 2500;  // a trip goes into history once it has been on screen this long
   var AVG_KMH = 70;             // for "about N min with no traffic"
   var DEFAULT_KML = 10;
+  // Shown when no road in the app suits a trip. It says what the app knows (none of
+  // ITS roads fit), not that the trip has no toll: it may use a road not added yet.
+  var NO_ROAD_NOTE = '<span class="warn-text">None of the expressways in this app are on this route.</span> ' +
+    "Both places are closer to each other than to any road the app covers. If Google Maps or Waze shows a toll, " +
+    "it's on a road this app doesn't have yet.";
 
   // Clearer names where the rate tables' names are ambiguous.
   var DISPLAY = {
@@ -72,6 +77,7 @@
 
   var rates = window.RATES;
   var engine = new TollEngine(rates);
+  engine.useRoads(window.ROADKM, window.TOWNS);
   var $ = function (id) { return document.getElementById(id); };
   var fromSel = $("from"), toSel = $("to"), roundBox = $("round");
   var vehicleClass = 1;
@@ -327,8 +333,8 @@
     var plan = engine.plan(start, end, vehicleClass);
     var straight = typeof start === "object" && typeof end === "object" ? engine.kmBetween(start, end) : Infinity;
     if (!plan) { note.innerHTML = '<span class="warn-text">No toll route in this app connects those two places.</span>'; return; }
-    if (plan.offFrom + plan.offTo >= straight) {
-      note.innerHTML = '<span class="warn-text">This trip doesn\'t look like it needs a toll road.</span> Both places are closer to each other than to any expressway in this app.';
+    if (!plan.fits) {
+      note.innerHTML = NO_ROAD_NOTE;
       return;
     }
     load(plan.from, plan.to, roundBox.checked);
@@ -554,9 +560,8 @@
       return;
     }
     var straight = typeof start === "object" && typeof end === "object" ? engine.kmBetween(start, end) : Infinity;
-    if (plan.offFrom + plan.offTo >= straight) {
-      out.innerHTML = '<span class="warn-text">This trip doesn\'t look like it needs a toll road.</span> ' +
-        "Both ends are closer to each other than to any expressway in this app.";
+    if (!plan.fits) {
+      out.innerHTML = NO_ROAD_NOTE;
       return;
     }
     load(plan.from, plan.to, roundBox.checked, undefined, []);

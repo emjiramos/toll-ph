@@ -15,7 +15,7 @@
   var LABEL_ZOOM = 1.8;             // all plaza names appear from this zoom up
   // Named on the map at every zoom, so there's always something to orient by.
   var KEY_PLACES = ["Balintawak (NLEX)", "San Fernando", "Sta. Ines", "Bocaue", "Buendia", "Alabang", "Calamba",
-    "Sto. Tomas", "Kawit"];
+    "Sto. Tomas", "Kawit", "Lipa", "Batangas"];
   // Faint area names for orientation, placed beside the roads rather than on them.
   var AREAS = [
     { name: "METRO MANILA", lat: 14.63, lng: 121.10 }, { name: "BULACAN", lat: 14.86, lng: 121.02 },
@@ -24,7 +24,7 @@
     { name: "Manila Bay", lat: 14.56, lng: 120.80, water: true }
   ];
   var ROAD_NAMES = { "r-nlex": "NLEX", "r-slex": "SLEX", "r-skyway": "Skyway", "r-skyway3": "Skyway 3",
-    "r-mcx": "MCX", "r-naiax": "NAIAX", "r-cavitex": "CAVITEX", "r-calax": "CALAX" };
+    "r-mcx": "MCX", "r-naiax": "NAIAX", "r-cavitex": "CAVITEX", "r-calax": "CALAX", "r-star": "STAR" };
   var app, engine, svg, world, state = { k: 1, x: 0, y: 0 };
   var proj, built = false, fittedFor = "";
 
@@ -74,7 +74,7 @@
     var mcx = slex.filter(function (n) { return n.line === "mcx"; });
     var susana = shared.filter(function (n) { return n.name === "Susana Heights"; });
     if (mcx.length && susana.length) lines.push({ cls: "r-mcx", nodes: mcx.concat(susana) });
-    ["skyway3", "naiax", "calax"].forEach(function (r) {
+    ["skyway3", "naiax", "calax", "star"].forEach(function (r) {
       if (byRoad[r]) lines.push({ cls: "r-" + r, nodes: sorted(byRoad[r]) });
     });
     if (byRoad.nlex) {

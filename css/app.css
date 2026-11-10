@@ -21,6 +21,7 @@
   --r-naiax: #c27a00;
   --r-cavitex: #4f46e5;
   --r-calax: #e0561b;
+  --r-star: #b4233c;
   --r-nlex: #1d4ed8;
   --radius: 14px;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.04);
@@ -44,7 +45,7 @@
     --shadow: none;
     --map-bg: #141a18;
     --r-slex: #4cc27f; --r-skyway: #3cc3cc; --r-skyway3: #7b9df0; --r-mcx: #c48ae6;
-    --r-naiax: #f0b04a; --r-cavitex: #9c97f5; --r-calax: #f58a5c; --r-nlex: #6f9cff;
+    --r-naiax: #f0b04a; --r-cavitex: #9c97f5; --r-calax: #f58a5c; --r-nlex: #6f9cff; --r-star: #f27a8f;
     color-scheme: dark;
   }
 }
@@ -56,7 +57,7 @@
   --shadow: none;
   --map-bg: #141a18;
   --r-slex: #4cc27f; --r-skyway: #3cc3cc; --r-skyway3: #7b9df0; --r-mcx: #c48ae6;
-  --r-naiax: #f0b04a; --r-cavitex: #9c97f5; --r-calax: #f58a5c; --r-nlex: #6f9cff;
+  --r-naiax: #f0b04a; --r-cavitex: #9c97f5; --r-calax: #f58a5c; --r-nlex: #6f9cff; --r-star: #f27a8f;
   color-scheme: dark;
 }
 
@@ -239,6 +240,7 @@ input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .r-naiax { stroke: var(--r-naiax); background: var(--r-naiax); }
 .r-cavitex { stroke: var(--r-cavitex); background: var(--r-cavitex); }
 .r-calax { stroke: var(--r-calax); background: var(--r-calax); }
+.r-star { stroke: var(--r-star); background: var(--r-star); }
 .road.r-skyway { stroke-dasharray: 2 8; stroke-width: 4; }
 .route-line { fill: none; stroke: var(--text); stroke-width: 9; stroke-opacity: 0.35; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .pin { cursor: pointer; }
@@ -254,7 +256,7 @@ input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .road-name { font-size: calc(26px * var(--inv, 1)); font-weight: 800; text-anchor: end; paint-order: stroke; stroke: var(--map-bg); stroke-width: 6px; pointer-events: none; }
 .road-name.r-nlex { fill: var(--r-nlex); } .road-name.r-slex { fill: var(--r-slex); } .road-name.r-skyway { fill: var(--r-skyway); }
 .road-name.r-skyway3 { fill: var(--r-skyway3); } .road-name.r-mcx { fill: var(--r-mcx); } .road-name.r-naiax { fill: var(--r-naiax); }
-.road-name.r-cavitex { fill: var(--r-cavitex); } .road-name.r-calax { fill: var(--r-calax); }
+.road-name.r-cavitex { fill: var(--r-cavitex); } .road-name.r-calax { fill: var(--r-calax); } .road-name.r-star { fill: var(--r-star); }
 .r-nlex { stroke: var(--r-nlex); background: var(--r-nlex); }
 .pin.is-from .dot { fill: var(--accent); stroke: var(--accent); r: 16; }
 .pin.is-to .dot { fill: var(--text); stroke: var(--text); r: 16; }

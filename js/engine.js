@@ -277,22 +277,153 @@
   };
 
   /*
-   * Pick toll entry and exit for a trip between two map points (from a Google
-   * Maps or Waze link). Tries the few plazas nearest each end and keeps the
-   * pair with the least driving off the toll roads; ties go to the cheaper.
-   * Either end may be a fixed place id instead of a point.
-   * Returns {from, to, offFrom, offTo, quote} or null.
+   * Road data (www/data/roadkm.js, from OpenStreetMap routing): drive km and
+   * minutes between each town and its nearest plazas. With it the planner
+   * picks entries the way a map app does. Call once after creating the engine.
+   */
+  TollEngine.prototype.useRoads = function (roadkm, towns) {
+    if (!roadkm || !towns || roadkm.towns.length !== towns.length) return;
+    var self = this;
+    this.roads = {
+      towns: towns,
+      data: roadkm.towns,
+      plazas: roadkm.plazas.map(function (id) { return self._placeById[id] || null; })
+    };
+  };
+
+  /*
+   * Pick toll entry and exit for a trip between two map points (a town, a Plus
+   * Code, a Google Maps or Waze link). Either end may be a fixed place id.
+   *
+   * With road data for at least one end, it keeps the FASTEST WHOLE TRIP: drive
+   * to the entry + time on the toll roads + drive from the exit, like a map app
+   * (a Quezon town to Taal enters STAR at Ibaan, not Sto. Toribio or Lipa). Only
+   * near-exact ties (TIE_MIN) go to the cheaper toll: the aim is to predict what
+   * you will pay following your map app, which takes the fastest route.
+   *
+   * Without road data (places far from any expressway), it falls back to the
+   * plazas nearest in a straight line, least driving off the toll roads.
+   *
+   * Returns {from, to, offFrom, offTo, off, fits, quote} or null. offFrom/offTo
+   * are km off the toll roads. fits is false when the toll roads don't help:
+   * driving to and from them is about as long as just driving there.
    */
   TollEngine.prototype.plan = function (start, end, cls, opts) {
     var self = this, k = (opts && opts.candidates) || 6;
-    function nearest(pt, want) {
-      if (typeof pt === "string") return [{ place: self.place(pt), km: 0 }];
-      return self.places.filter(function (p) { return !p.hidden && p[want]; })
-        .map(function (p) { return { place: p, km: self.kmTo(pt, p) }; })
-        .filter(function (x) { return isFinite(x.km); })
-        .sort(function (a, b) { return a.km - b.km; }).slice(0, k);
+    var ins = this.roadCandidates(start, "to", "canEnter"), outs = this.roadCandidates(end, "from", "canExit");
+    if (ins || outs) {
+      ins = ins || this.lineCandidates(start, "canEnter", k);
+      outs = outs || this.lineCandidates(end, "canExit", k);
+      var best = null;
+      ins.forEach(function (a) {
+        outs.forEach(function (b) {
+          if (a.place.id === b.place.id) return;
+          var q = self.quote(a.place.id, b.place.id, cls);
+          if (!q) return;
+          var mins = a.min + self.tollMinutes(q) + b.min;
+          if (!best || mins < best.mins - TIE_MIN || (Math.abs(mins - best.mins) <= TIE_MIN && q.total < best.quote.total)) {
+            best = { from: a.place.id, to: b.place.id, offFrom: a.km, offTo: b.km, mins: mins, quote: q };
+          }
+        });
+      });
+      if (!best) return null;
+      best.off = best.offFrom + best.offTo;
+      // Toll roads help when the drive to and from them is clearly shorter than
+      // driving there (roads ~1.3x a straight line), or when the toll-road part
+      // is at least half as long as that drive. The second test covers trips around
+      // Manila Bay, where the straight line crosses water (Bataan to Cavite).
+      var tollKm = self.tollKm(best.from, best.to);
+      best.fits = !(typeof start === "object" && typeof end === "object") ||
+        best.off < ROAD_FACTOR * this.kmBetween(start, end) || tollKm >= TOLL_SHARE * best.off;
+      return best;
     }
-    var ins = nearest(start, "canEnter"), outs = nearest(end, "canExit"), best = null;
+    return this.planByLine(start, end, cls, k);
+  };
+  // Roads are about this much longer than a straight line (Quezon to Taal:
+  // 105 km by road, 82 km straight). Used to judge whether toll roads help.
+  var ROAD_FACTOR = 1.3;
+  var TIE_MIN = 1, TOLL_SHARE = 0.5;
+  // Speeds for the time comparison. The road data's times assume empty roads,
+  // so they are stretched by LOCAL_TRAFFIC; expressways run near their 100 km/h
+  // limit outside Metro Manila. Tuned against Google Maps (car) on 2026-11-09.
+  var LOCAL_KMH = 40, TOLL_KMH = 95, LOCAL_TRAFFIC = 1.6;
+
+  // Minutes on the toll roads for a quote (km posts, else plaza positions).
+  TollEngine.prototype.tollMinutes = function (q) {
+    var self = this;
+    return q.charges.reduce(function (t, c) {
+      var km = c.km || haversine(self.nodes[c.fromId], self.nodes[c.toId]) * 1.1;
+      return t + km / TOLL_KMH * 60;
+    }, 0);
+  };
+
+  // Plazas near a point in a straight line: [{place, km, min}].
+  TollEngine.prototype.lineCandidates = function (pt, want, k) {
+    var self = this;
+    if (typeof pt === "string") return [{ place: this.place(pt), km: 0, min: 0 }];
+    return this.places.filter(function (p) { return !p.hidden && p[want]; })
+      .map(function (p) { var km = self.kmTo(pt, p); return { place: p, km: km, min: km * ROAD_FACTOR / LOCAL_KMH * 60 }; })
+      .filter(function (x) { return isFinite(x.km); })
+      .sort(function (a, b) { return a.km - b.km; }).slice(0, k);
+  };
+
+  // Plazas near a point by road, via the nearest town with road data (within
+  // NEAR_TOWN_KM; the short hop to that town is added as a straight line).
+  // Returns null when there is no road data for this point.
+  var NEAR_TOWN_KM = 12;
+  TollEngine.prototype.roadCandidates = function (pt, dir, want) {
+    var r = this.roads;
+    if (!r || !pt || typeof pt !== "object") return null;
+    var best = -1, bestKm = Infinity;
+    for (var i = 0; i < r.towns.length; i++) {
+      if (!r.data[i]) continue;
+      var t = r.towns[i], km = haversine(pt, { lat: t[2], lng: t[3] });
+      if (km < bestKm) { bestKm = km; best = i; }
+    }
+    if (best < 0 || bestKm > NEAR_TOWN_KM) return null;
+    var hopKm = bestKm * ROAD_FACTOR, hopMin = hopKm / LOCAL_KMH * 60;
+    var all = r.data[best][dir === "to" ? 0 : 1].map(function (c) {
+      return { place: r.plazas[c[0]], km: c[1] + hopKm, min: c[2] * LOCAL_TRAFFIC + hopMin };
+    }).filter(function (x) { return x.place && !x.place.hidden; });
+    var self = this;
+    // The router was free to use expressways, so some "drives to a plaza" are
+    // really another plaza + a ride on the expressway (Lipa City to Mamplasan =
+    // Lipa plaza + STAR + SLEX). Drop a plaza when reaching it is about as far
+    // as reaching a nearer one and riding the toll road from there.
+    var list = all.filter(function (x) {
+      if (!x.place[want]) return false;
+      return !all.some(function (y) {
+        if (y === x) return false;
+        var exp = dir === "to" ? self.tollKm(y.place.id, x.place.id) : self.tollKm(x.place.id, y.place.id);
+        return exp > 0 && x.km >= y.km + VIA_SHARE * exp;
+      });
+    });
+    return list.length ? list : null;
+  };
+  // A plaza counts as "reached via the expressway" when its road distance is
+  // at least the nearer plaza's plus this share of the toll-road km between them.
+  var VIA_SHARE = 0.85;
+
+  // Toll-road km between two places (0 when there's no toll route). Cached.
+  TollEngine.prototype.tollKm = function (a, b) {
+    var key = a + ">" + b, c = (this._tollKm = this._tollKm || {});
+    if (!(key in c)) {
+      var q = this.quote(a, b, 1), self = this;
+      c[key] = !q ? 0 : q.charges.reduce(function (t, ch) {
+        return t + (ch.km || haversine(self.nodes[ch.fromId], self.nodes[ch.toId]) * 1.1);
+      }, 0);
+    }
+    return c[key];
+  };
+
+  /*
+   * Fallback planner by straight lines: the pair with the least driving off the
+   * toll roads; ties go to the cheaper. Then, on roads marked skipShortLeg
+   * (STAR), skip a short first or last stretch whose plaza is about as close.
+   */
+  TollEngine.prototype.planByLine = function (start, end, cls, k) {
+    var self = this;
+    var ins = this.lineCandidates(start, "canEnter", k), outs = this.lineCandidates(end, "canExit", k), best = null;
     ins.forEach(function (a) {
       outs.forEach(function (b) {
         if (a.place.id === b.place.id) return;
@@ -304,8 +435,42 @@
         }
       });
     });
+    if (!best) return null;
+    // Don't ride a short stretch of another toll road just because its plaza is
+    // a little closer (Quezon to Manila entering STAR at Malvar to reach SLEX
+    // at Sto. Tomas). The exit end goes first so the entry is judged on the final route.
+    var s = typeof start === "string" ? null : start, e = typeof end === "string" ? null : end;
+    var q = best.quote, n = q.charges.length;
+    if (e && n > 1) {
+      var lastStart = self.place(self.placeOf[q.charges[n - 1].fromId]);
+      var viaLast = skip(e, best.offTo, lastStart, q.charges[n - 1]);
+      var qx = viaLast && self.quote(best.from, lastStart.id, cls);
+      if (qx) best = { from: best.from, to: lastStart.id, offFrom: best.offFrom, offTo: viaLast, quote: qx };
+    }
+    q = best.quote; n = q.charges.length;
+    if (s && n > 1) {
+      var firstEnd = self.place(self.placeOf[q.charges[0].toId]);
+      var viaFirst = skip(s, best.offFrom, firstEnd, q.charges[0]);
+      var qy = viaFirst && self.quote(firstEnd.id, best.to, cls);
+      if (qy) best = { from: firstEnd.id, to: best.to, offFrom: viaFirst, offTo: best.offTo, quote: qy };
+    }
+    best.off = best.offFrom + best.offTo;
+    best.fits = !(s && e) || best.off < this.kmBetween(s, e);
     return best;
+
+    // km to the other plaza if it's worth going there directly, else 0.
+    function skip(pt, km, place, charge) {
+      if (place.hidden) return 0;
+      var direct = self.kmTo(pt, place);
+      var leg = haversine(self.nodes[charge.fromId], self.nodes[charge.toId]);
+      if (leg > SKIP_MAX_KM || !self.rates.roads[charge.road].skipShortLeg) return 0;
+      return isFinite(direct) && direct <= km + leg * SKIP_SHARE ? direct : 0;
+    }
   };
+  // Skip only on roads whose data allows it (skipShortLeg, set for STAR in
+  // guide.json), only when driving to the other plaza directly adds at most half
+  // the stretch you'd ride, and only on stretches up to 20 km.
+  var SKIP_SHARE = 0.5, SKIP_MAX_KM = 20;
 
   /* Places reachable as an exit from fromPlace (for greying out the To list). */
   TollEngine.prototype.reachableFrom = function (fromPlace, cls) {

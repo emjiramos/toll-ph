@@ -9,6 +9,17 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.12.0", date: "2026-11-09", title: "STAR Tollway added",
+    items: [
+      ["STAR Tollway is in.", "Sto. Tomas to Lipa and Batangas City, at the July 2026 rates (Sto. Tomas to Batangas City is ₱121 for cars). It joins SLEX at Sto. Tomas, so trips from Manila to Batangas now show both tolls."],
+      ["Trips from Quezon to Batangas now find STAR.", "Searching from Quezon towns to Taal used to say no toll road was needed. It now picks STAR when it's on the way."],
+      ["Smarter entry and exit, using real roads.", "When you search for a town or paste a map link, the app now compares real driving times on local roads (from OpenStreetMap) instead of straight lines, and picks the fastest whole trip like your map app does. Quezon to Taal now gets on STAR at Ibaan, and trips around Manila Bay no longer cut across the water."],
+      ["Checked against Google Maps.", "On 9 test trips the app now picks the same entry and exit as Google Maps on 6 (it was 4), and picks the plaza next door on the other 3."],
+      ["Clearer message when no road fits.", "When none of the app's roads suit a trip, it now says exactly that, instead of saying the trip needs no toll road. Google Maps may still use a road the app doesn't have yet."],
+      ["Going from SLEX straight onto STAR may cost a little less than shown.", "The app adds the SLEX and STAR tolls together. One fare site prices the through trip about ₱8 lower; this will be fixed once an official through-fare table is found."]
+    ]
+  },
+  {
     version: "0.11.0", date: "2026-10-18", title: "One search box for everything",
     items: [
       ["Plus Codes work in Find a place.", "Paste an address from Google Maps with a Plus Code, like \"Ayala Avenue, H268+X3Q, Makati City\", or just the code. The app finds the spot and the nearest toll plaza. Add the town after a short code if it's outside Metro Manila."],

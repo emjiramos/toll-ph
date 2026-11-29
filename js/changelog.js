@@ -9,6 +9,12 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.12.1", date: "2026-11-29", title: "Better exit near your destination",
+    items: [
+      ["The exit now matches where you're actually going.", "The app used to measure local driving from the middle of the town, so two exits could look equally close. It now allows for how near your destination is to each exit. A trip to Malugay St in Makati now exits Skyway at Buendia, like Google Maps, instead of the SLEX at-grade road at Magallanes."]
+    ]
+  },
+  {
     version: "0.12.0", date: "2026-11-09", title: "STAR Tollway added",
     items: [
       ["STAR Tollway is in.", "Sto. Tomas to Lipa and Batangas City, at the July 2026 rates (Sto. Tomas to Batangas City is ₱121 for cars). It joins SLEX at Sto. Tomas, so trips from Manila to Batangas now show both tolls."],

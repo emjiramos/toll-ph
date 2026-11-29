@@ -381,11 +381,19 @@
       if (km < bestKm) { bestKm = km; best = i; }
     }
     if (best < 0 || bestKm > NEAR_TOWN_KM) return null;
-    var hopKm = bestKm * ROAD_FACTOR, hopMin = hopKm / LOCAL_KMH * 60;
+    // The road data starts at the town's centre, not at the point itself. Shift
+    // each plaza's drive by how much nearer or farther the point is from that
+    // plaza than the town centre is, so a point beside one exit picks it (Air
+    // Residences, Makati: Buendia, 650 m away, not Magallanes; Google 2026-11-29).
+    var self = this, town = { lat: r.towns[best][2], lng: r.towns[best][3] };
     var all = r.data[best][dir === "to" ? 0 : 1].map(function (c) {
-      return { place: r.plazas[c[0]], km: c[1] + hopKm, min: c[2] * LOCAL_TRAFFIC + hopMin };
+      var place = r.plazas[c[0]];
+      if (!place) return { place: null };
+      var near = self.kmTo(pt, place), shift = (near - self.kmTo(town, place)) * ROAD_FACTOR;
+      if (!isFinite(shift)) shift = bestKm * ROAD_FACTOR;
+      var km = Math.max(c[1] + shift, near), min = c[2] * LOCAL_TRAFFIC + shift / LOCAL_KMH * 60;
+      return { place: place, km: km, min: Math.max(min, near / LOCAL_KMH * 60) };
     }).filter(function (x) { return x.place && !x.place.hidden; });
-    var self = this;
     // The router was free to use expressways, so some "drives to a plaza" are
     // really another plaza + a ride on the expressway (Lipa City to Mamplasan =
     // Lipa plaza + STAR + SLEX). Drop a plaza when reaching it is about as far

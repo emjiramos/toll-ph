@@ -877,7 +877,7 @@
     var typed = parseFloat($("fuel-trip-km").value);
     var exact = typed > 0;
     var km = exact ? typed * ways : d.km * ways;
-    store(FUEL_KEY, { kml: $("fuel-kml").value, price: $("fuel-price").value });
+    syncHash(); // the trip link carries the fuel figures too
     var out = $("fuel-out");
     if ($("with-fuel")) $("with-fuel").textContent = "";
     if (!km) { out.textContent = "Distance isn't known for this trip yet. Type the trip km from Google Maps above."; return; }
@@ -903,13 +903,37 @@
     var top = $("with-fuel");
     if (top) top.textContent = "With fuel: " + peso(fuel + current.total) + " (fuel " + peso(fuel) + " + tolls " + peso(current.total) + ")";
   }
-  ["fuel-kml", "fuel-price", "fuel-trip-km"].forEach(function (id) { $(id).addEventListener("input", renderFuel); });
+  // Saved as this person's own fuel settings only when they type them, so a
+  // shared link's figures don't replace theirs.
+  ["fuel-kml", "fuel-price", "fuel-trip-km"].forEach(function (id) {
+    $(id).addEventListener("input", function () {
+      if (id !== "fuel-trip-km") store(FUEL_KEY, { kml: $("fuel-kml").value, price: $("fuel-price").value });
+      renderFuel();
+    });
+  });
 
   /* ---------- Share ---------- */
-  // #t.<from>~<to>~c<class>~<r|o>[~<stop>…]; links made before stops existed still read.
+  // #t.<from>~<to>~c<class>~<r|o>[~<stop>…][~f<km/L>_<price>_<trip km>]
+  // Links made before stops or fuel existed still read; older app versions
+  // skip the fuel part because it isn't a place. Saved vehicles, the map link
+  // and RFID numbers are never put in a link.
+  function num(v) { var n = parseFloat(v); return n > 0 && n < 100000 ? String(Math.round(n * 100) / 100) : ""; }
+  function fuelToken() {
+    var k = num($("fuel-kml").value), p = num($("fuel-price").value), d = num($("fuel-trip-km").value);
+    return k || p || d ? "~f" + k + "_" + p + "_" + d : "";
+  }
   function tripToken(t) {
     return "t." + t.from + "~" + t.to + "~c" + vehicleClass + "~" + (t.round ? "r" : "o") +
-      (t.stops || []).map(function (s) { return "~" + s; }).join("");
+      (t.stops || []).map(function (s) { return "~" + s; }).join("") + fuelToken();
+  }
+  // Fill the fuel boxes from a link (after the trip has loaded, which clears
+  // the trip km). Not saved as this person's own settings unless they edit.
+  function applyLinkFuel(f) {
+    if (!f) return;
+    if (f.kml) $("fuel-kml").value = f.kml;
+    if (f.price) $("fuel-price").value = f.price;
+    $("fuel-trip-km").value = f.km || "";
+    renderFuel();
   }
   function shareLink() {
     // Use the page's own address only when it's a real web address other
@@ -953,8 +977,13 @@
   function readToken() {
     var m = /^#t\.([^~]+)~([^~]+)~c([123])~([ro])((?:~[^~]+)*)$/.exec(location.hash || "");
     if (!m || !engine.place(m[1]) || !engine.place(m[2])) return null;
-    var via = m[5].split("~").filter(function (s) { return s && engine.place(s); }).slice(0, MAX_STOPS);
-    return { from: m[1], to: m[2], cls: Number(m[3]), round: m[4] === "r", stops: via };
+    var parts = m[5].split("~"), fuel = null;
+    var via = parts.filter(function (s) { return s && engine.place(s); }).slice(0, MAX_STOPS);
+    parts.forEach(function (s) {
+      var f = /^f([\d.]*)_([\d.]*)_([\d.]*)$/.exec(s);
+      if (f) fuel = { kml: num(f[1]), price: num(f[2]), km: num(f[3]) };
+    });
+    return { from: m[1], to: m[2], cls: Number(m[3]), round: m[4] === "r", stops: via, fuel: fuel };
   }
 
   /* ---------- State ---------- */
@@ -1255,7 +1284,7 @@
   var linked = readToken(), saved = recall(STORE_KEY);
   setClass((linked && linked.cls) || (saved && saved.cls) || 1, true);
   renderStopRows();
-  if (linked) load(linked.from, linked.to, linked.round, linked.cls, linked.stops);
+  if (linked) { load(linked.from, linked.to, linked.round, linked.cls, linked.stops); applyLinkFuel(linked.fuel); }
   else if (saved) load(saved.from, saved.to, saved.round, undefined, saved.stops || []);
   else update("init");
   footer();
@@ -1273,7 +1302,7 @@
   $("compare").addEventListener("click", compare);
   window.addEventListener("hashchange", function () {
     var t = readToken();
-    if (t) { showTab("trip"); load(t.from, t.to, t.round, t.cls, t.stops); }
+    if (t) { showTab("trip"); load(t.from, t.to, t.round, t.cls, t.stops); applyLinkFuel(t.fuel); }
   });
 
   // What the map screen uses: it reads and sets the same From / To as the pickers.

@@ -9,6 +9,13 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.16.0", date: "2026-11-29", title: "Trip links carry your fuel figures",
+    items: [
+      ["Shared trips include fuel.", "\"Copy link to this trip\" now also carries your km per litre, fuel price and total trip km, so whoever opens it sees the same fuel + toll total."],
+      ["Your own settings stay yours.", "Opening someone's link shows their fuel figures for that trip without replacing the km per litre and price you saved. Saved vehicles, map links and RFID numbers are never put in a link."]
+    ]
+  },
+  {
     version: "0.15.0", date: "2026-11-29", title: "Easier to read",
     items: [
       ["Neater separators.", "The dots between words (\"ONE WAY · CLASS 1\") no longer run into the next word."],

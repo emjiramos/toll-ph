@@ -9,6 +9,14 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.17.0", date: "2026-11-29", title: "Trip links carry your map link",
+    items: [
+      ["Map links travel with the trip.", "If your trip came from a Google Maps or Waze link, \"Copy link to this trip\" now includes it. Whoever opens it sees the same \"Get on / Get off\" summary, a link to open the route in the map app, and the Copy Google Maps link button."],
+      ["Only real map links are accepted.", "A trip link only brings in Google Maps or Waze addresses; anything else is ignored."],
+      ["Feedback stays private.", "The trip link added to feedback leaves the map link out, since feedback on GitHub is public."]
+    ]
+  },
+  {
     version: "0.16.0", date: "2026-11-29", title: "Trip links carry your fuel figures",
     items: [
       ["Shared trips include fuel.", "\"Copy link to this trip\" now also carries your km per litre, fuel price and total trip km, so whoever opens it sees the same fuel + toll total."],

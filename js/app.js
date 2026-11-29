@@ -922,9 +922,58 @@
     var k = num($("fuel-kml").value), p = num($("fuel-price").value), d = num($("fuel-trip-km").value);
     return k || p || d ? "~f" + k + "_" + p + "_" + d : "";
   }
-  function tripToken(t) {
+  // The Google Maps / Waze link the trip came from, while the trip still
+  // matches it. Sharing a map link means sharing those places on purpose, so
+  // it rides along (Emji, 2026-11-29); feedback links leave it out (public).
+  function mapToken(t) {
+    var ml = usedMapLink;
+    if (!ml || ml.from !== t.from || ml.to !== t.to) return "";
+    return "~m" + encodeURIComponent(ml.url).replace(/~/g, "%7E");
+  }
+  function tripToken(t, noMap) {
     return "t." + t.from + "~" + t.to + "~c" + vehicleClass + "~" + (t.round ? "r" : "o") +
-      (t.stops || []).map(function (s) { return "~" + s; }).join("") + fuelToken();
+      (t.stops || []).map(function (s) { return "~" + s; }).join("") + fuelToken() + (noMap ? "" : mapToken(t));
+  }
+  // Only real Google Maps or Waze links are taken from a trip link.
+  function safeMapLink(s) {
+    var u;
+    try { u = new URL(s); } catch (e) { return null; }
+    if (u.protocol !== "https:") return null;
+    var h = u.hostname.toLowerCase(), p = u.pathname;
+    var ok = h === "maps.app.goo.gl" || (h === "goo.gl" && /^\/maps/.test(p)) ||
+      (/^(www\.)?google\.[a-z.]+$/.test(h) && /^\/maps/.test(p)) || /^maps\.google\.[a-z.]+$/.test(h) ||
+      /^(www\.)?waze\.com$/.test(h);
+    if (!ok || !window.TollMapLink || TollMapLink.parse(u.href).error === "unknown") return null;
+    return u.href;
+  }
+  // For whoever opens a trip link with a map link: the same "Get on / Get off"
+  // summary the sender saw, plus a link to open the route in the map app.
+  function showLinkSummary(link) {
+    var out = $("search-note"), from = fromSel.value, to = toSel.value;
+    var app = /waze\.com/i.test(link) ? "Waze" : "Google Maps";
+    var open = '<a href="' + esc(link) + '" target="_blank" rel="noopener">Open the route in ' + app + "</a>";
+    var stale = function () { return fromSel.value !== from || toSel.value !== to; };
+    function draw(full) {
+      if (stale()) return;
+      var r = full ? TollMapLink.parse(full) : null;
+      var s = r && !r.error && r.from && r.from.lat !== null ? r.from : null;
+      var e = r && !r.error && r.to && r.to.lat !== null ? r.to : null;
+      var short = function (pt) { return pt && pt.name ? pt.name.split(",")[0] : ""; };
+      // Same road distances the sender saw (straight line × road factor when there's no road data).
+      var off = function (pt, id, dir, want) {
+        var hit = (engine.roadCandidates(pt, dir, want) || []).filter(function (c) { return c.place.id === id; })[0];
+        return hit ? hit.km : engine.kmTo(pt, engine.place(id)) * 1.3;
+      };
+      out.innerHTML = pickNote({
+        head: "Shared from " + app + (r && !r.error && (short(r.from) || short(r.to))
+          ? ": " + (esc(short(r.from)) || "start") + " → " + (esc(short(r.to)) || "destination") : ""),
+        plan: { from: from, to: to, offFrom: s ? off(s, from, "to", "canEnter") : 0, offTo: e ? off(e, to, "from", "canExit") : 0 },
+        startPt: !!s, endPt: !!e, foot: open
+      });
+    }
+    var r0 = TollMapLink.parse(link);
+    if (r0.error === "short") expandShortLink(link).then(draw, function () { draw(null); });
+    else draw(link);
   }
   // Fill the fuel boxes from a link (after the trip has loaded, which clears
   // the trip km). Not saved as this person's own settings unless they edit.
@@ -935,7 +984,7 @@
     $("fuel-trip-km").value = f.km || "";
     renderFuel();
   }
-  function shareLink() {
+  function shareLink(noMap) {
     // Use the page's own address only when it's a real web address other
     // people can open; inside a frame, a local file or the phone app, the
     // public website is the link that works for them.
@@ -943,7 +992,7 @@
     try { framed = window.self !== window.top; } catch (e) { framed = true; }
     var web = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|10\.|192\.168\.)/.test(location.hostname);
     var base = !framed && web ? location.href.split("#")[0] : SHARE_BASE;
-    return base + "#" + tripToken(current);
+    return base + "#" + tripToken(current, noMap);
   }
   $("share").addEventListener("click", function () { copyOut(current && shareLink(), $("share-out")); });
   $("maplink-copy").addEventListener("click", function () { copyOut(usedMapLink && usedMapLink.url, $("maplink-out")); });
@@ -977,13 +1026,14 @@
   function readToken() {
     var m = /^#t\.([^~]+)~([^~]+)~c([123])~([ro])((?:~[^~]+)*)$/.exec(location.hash || "");
     if (!m || !engine.place(m[1]) || !engine.place(m[2])) return null;
-    var parts = m[5].split("~"), fuel = null;
+    var parts = m[5].split("~"), fuel = null, map = null;
     var via = parts.filter(function (s) { return s && engine.place(s); }).slice(0, MAX_STOPS);
     parts.forEach(function (s) {
       var f = /^f([\d.]*)_([\d.]*)_([\d.]*)$/.exec(s);
       if (f) fuel = { kml: num(f[1]), price: num(f[2]), km: num(f[3]) };
+      if (/^m./.test(s)) { try { map = safeMapLink(decodeURIComponent(s.slice(1))); } catch (e) { map = null; } }
     });
-    return { from: m[1], to: m[2], cls: Number(m[3]), round: m[4] === "r", stops: via, fuel: fuel };
+    return { from: m[1], to: m[2], cls: Number(m[3]), round: m[4] === "r", stops: via, fuel: fuel, map: map };
   }
 
   /* ---------- State ---------- */
@@ -1173,7 +1223,7 @@
     var first = text.split("\n")[0];
     var title = "[" + fbKind + "] " + (first.length > 70 ? first.slice(0, 67) + "…" : first);
     var body = text + "\n\n---\n" +
-      (trip ? "Trip: " + trip + (current ? "\nLink: " + shareLink() : "") + "\n" : "") +
+      (trip ? "Trip: " + trip + (current ? "\nLink: " + shareLink(true) : "") + "\n" : "") +
       "App: Toll PH " + (VERSION ? shortVersion(VERSION) : "") + "\nBrowser: " + navigator.userAgent;
     return { title: title, body: body };
   }
@@ -1276,6 +1326,15 @@
   }
   $("changelog-back").addEventListener("click", function () { showTab("trip"); });
 
+  // Open a trip link: the trip, its fuel figures and the map link it came from.
+  function openLinked(t) {
+    usedMapLink = t.map ? { url: t.map, app: /waze\.com/i.test(t.map) ? "Waze" : "Google Maps", from: t.from, to: t.to } : null;
+    load(t.from, t.to, t.round, t.cls, t.stops);
+    applyLinkFuel(t.fuel);
+    $("search-note").textContent = "";
+    if (t.map) showLinkSummary(t.map);
+  }
+
   /* ---------- Start-up ---------- */
   fill(fromSel, "from");
   renderPopular();
@@ -1284,7 +1343,7 @@
   var linked = readToken(), saved = recall(STORE_KEY);
   setClass((linked && linked.cls) || (saved && saved.cls) || 1, true);
   renderStopRows();
-  if (linked) { load(linked.from, linked.to, linked.round, linked.cls, linked.stops); applyLinkFuel(linked.fuel); }
+  if (linked) openLinked(linked);
   else if (saved) load(saved.from, saved.to, saved.round, undefined, saved.stops || []);
   else update("init");
   footer();
@@ -1302,7 +1361,7 @@
   $("compare").addEventListener("click", compare);
   window.addEventListener("hashchange", function () {
     var t = readToken();
-    if (t) { showTab("trip"); load(t.from, t.to, t.round, t.cls, t.stops); applyLinkFuel(t.fuel); }
+    if (t) { showTab("trip"); openLinked(t); }
   });
 
   // What the map screen uses: it reads and sets the same From / To as the pickers.

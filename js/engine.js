@@ -36,7 +36,7 @@
           id: n.id, name: n.name, road: roadId, line: n.line, order: n.order,
           lat: n.lat, lng: n.lng, xp: n.xp,
           km: typeof n.km === "number" ? n.km : null,
-          leadsTo: n.leadsTo || [], note: n.note || ""
+          leadsTo: n.leadsTo || [], note: n.note || "", noteEnter: n.noteEnter || "", noteExit: n.noteExit || ""
         };
         self.outgoing[n.id] = [];
         self.incoming[n.id] = 0;

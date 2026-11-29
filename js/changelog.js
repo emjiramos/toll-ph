@@ -9,6 +9,16 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.15.0", date: "2026-11-29", title: "Easier to read",
+    items: [
+      ["Neater separators.", "The dots between words (\"ONE WAY · CLASS 1\") no longer run into the next word."],
+      ["Notes that fit your direction.", "\"SLEX ends here, STAR continues\" now shows only when you exit at Sto. Tomas going south, not when you get on there heading to Manila. Two outdated notes that said NLEX and CALAX weren't in the app are fixed."],
+      ["Shorter toll step.", "Each toll now shows the road and distance; when it's paid and how the fare was worked out are under \"About this toll\"."],
+      ["Hints you can read.", "The search box and trip-km box hints no longer get cut off on phones."],
+      ["Rate dates as a table.", "The footer's long line of road dates is now a small fold-out table."]
+    ]
+  },
+  {
     version: "0.14.0", date: "2026-11-29", title: "Screenshots in feedback, tidier Find a place",
     items: [
       ["Add a screenshot to your feedback.", "Pick a picture on the Send feedback page. On phones, Email sends it through your share menu with the picture attached; on GitHub, the app tells you where to add it."],

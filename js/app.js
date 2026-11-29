@@ -647,9 +647,12 @@
   function leadsTo(list) {
     return list && list.length ? '<span class="leads">→ ' + esc(list.join(", ")) + "</span>" : "";
   }
-  function plazaNote(id) {
+  // role "enter" or "exit": some notes only make sense one way ("SLEX ends
+  // here" is news when you exit at Sto. Tomas, not when you get on there).
+  function plazaNote(id, role) {
     var n = engine.nodes[id];
-    return n.note ? '<p class="step-note">' + esc(n.note) + "</p>" : "";
+    var text = (role === "exit" ? n.noteExit : n.noteEnter) || n.note;
+    return text ? '<p class="step-note">' + esc(text) + "</p>" : "";
   }
   function minutes(km) { return Math.max(1, Math.round(km / AVG_KMH * 60)); }
 
@@ -663,7 +666,7 @@
           '<p class="step-title">Enter at ' + esc(label(c.from)) + "</p>" +
           '<p class="step-sub">' + esc(c.roadName) + (c.direction ? " · " + esc(c.direction) : "") + "</p>" +
           '<p class="step-sub">Use an RFID lane (' + esc(c.rfid) + ").</p>" +
-          plazaNote(c.fromId) + "</div></li>";
+          plazaNote(c.fromId, "enter") + "</div></li>";
       } else {
         html += '<li class="step"><span class="dot mid"></span><div>' +
           '<p class="step-title">At ' + esc(label(c.from)) + ", carry on onto " + esc(c.roadName) + "</p>" +
@@ -691,16 +694,22 @@
       var dist = c.km ? (c.kmApprox ? "Roughly " : "About ") + c.km + " km · ~" + minutes(c.km) + " min with no traffic" : "";
       var was = c.prevFare !== null && c.prevFare !== c.fare
         ? '<p class="step-sub was">Was ' + peso(c.prevFare) + " before " + esc(niceDate(c.since)) + "</p>" : "";
+      // Short by default: road + distance. When it's paid and where the fare
+      // comes from fold into "About this toll".
+      var cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; };
       html += '<li class="step"><span class="dot toll"></span><div class="toll-line">' +
         '<p class="step-title">Toll: ' + peso(c.fare) + "</p>" +
-        '<p class="step-sub"><span class="chip ' + esc(c.road) + '">' + esc(c.roadName) + "</span> " +
-        esc(CERTAINTY[c.status] || "Rate") + (c.charging ? " · " + esc(c.charging) : "") + "</p>" +
-        was + (dist ? '<p class="step-sub">' + esc(dist) + "</p>" : "") + "</div></li>";
+        '<p class="step-sub"><span class="chip ' + esc(c.road) + '">' + esc(c.roadName) + "</span></p>" +
+        was + (dist ? '<p class="step-sub">' + esc(dist) + "</p>" : "") +
+        '<details class="fare-more"><summary>About this toll</summary>' +
+        (c.charging ? "<p>" + esc(cap(c.charging)) + ".</p>" : "") +
+        "<p>" + esc(CERTAINTY[c.status] || "Rate") + ".</p></details>" +
+        "</div></li>";
       if (last) {
         html += '<li class="step"><span class="dot out"></span><div>' +
           '<p class="step-title">Exit at ' + esc(label(c.to)) + "</p>" +
           (engine.nodes[c.toId].leadsTo.length ? '<p class="step-sub">Leads to ' + esc(engine.nodes[c.toId].leadsTo.join(", ")) + "</p>" : "") +
-          plazaNote(c.toId) + "</div></li>";
+          plazaNote(c.toId, "exit") + "</div></li>";
       }
     });
     return html + "</ol>";
@@ -1087,10 +1096,14 @@
   }
 
   function footer() {
-    var roads = rates.roads, parts = [];
-    Object.keys(roads).forEach(function (k) { parts.push(roads[k].name + ": " + niceDate(roads[k].asOf)); });
+    var roads = rates.roads;
     var checked = Object.keys(roads).map(function (k) { return roads[k].checked; }).sort()[0];
-    $("as-of").textContent = "Rates in force from — " + parts.join(" · ") + ". Last checked " + niceDate(checked) + ".";
+    // A fold-out table instead of one long line of road names and dates.
+    $("as-of").innerHTML = '<details class="as-of"><summary>Rate dates · last checked ' + esc(niceDate(checked)) + "</summary>" +
+      '<table><thead><tr><th scope="col">Road</th><th scope="col">Rates in force from</th></tr></thead><tbody>' +
+      Object.keys(roads).map(function (k) {
+        return "<tr><td>" + esc(roads[k].name) + "</td><td>" + esc(niceDate(roads[k].asOf)) + "</td></tr>";
+      }).join("") + "</tbody></table></details>";
     var stale = engine.staleRoads(new Date().toISOString().slice(0, 10), 6);
     if (stale.length) {
       $("stale").hidden = false;

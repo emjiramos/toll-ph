@@ -33,9 +33,9 @@
       <div class="card find">
         <label class="field">
           <span class="field-label">Find a place</span>
-          <input id="search" type="search" autocomplete="off" placeholder="Town, mall, Plus Code, or paste a Google Maps / Waze link">
+          <input id="search" type="search" autocomplete="off" placeholder="Town, mall or map link">
         </label>
-        <p class="find-hint">e.g. Tagaytay, MOA, H268+X3Q Makati, or a maps.app.goo.gl link</p>
+        <p class="find-hint">e.g. Tagaytay, MOA, a Plus Code like H268+X3Q Makati, or paste a Google Maps or Waze link</p>
         <ul id="search-results" class="search-results" hidden></ul>
         <p id="search-note" class="maplink-out" aria-live="polite"></p>
         <details class="popular">
@@ -86,9 +86,10 @@
           </label>
         </div>
         <label class="field fuel-km">
-          <span class="field-label">Total trip km from Google Maps (optional)</span>
-          <input id="fuel-trip-km" type="number" inputmode="decimal" min="1" step="1" placeholder="e.g. 142, shown under the route in Google Maps">
+          <span class="field-label">Total trip km (optional)</span>
+          <input id="fuel-trip-km" type="number" inputmode="decimal" min="1" step="1" placeholder="e.g. 142">
         </label>
+        <p class="find-hint">The whole trip's km, shown under the route in Google Maps.</p>
         <p id="fuel-out" class="fuel-out" aria-live="polite"></p>
       </div>
 
@@ -214,7 +215,7 @@
       <p class="foot-support"><button id="support-foot" class="btn coffee" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M7 2.5c0 1 1 1.5 1 2.5S7 6.5 7 6.5M11 2.5c0 1 1 1.5 1 2.5s-1 1.5-1 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Buy me a coffee</button>
         <button id="feedback-foot" class="btn subtle feedback-btn" type="button">Send feedback or report a bug</button></p>
       <p id="app-version"></p>
-      <p id="as-of"></p>
+      <div id="as-of"></div>
       <p id="stale" class="stale" hidden></p>
       <p>Fees charged at the plaza prevail. Each charge is paid separately from your RFID balance.</p>
       <p>Town locations © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>

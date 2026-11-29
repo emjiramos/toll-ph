@@ -350,7 +350,7 @@ details.return { margin-top: 12px; border-top: 1px solid var(--line); padding-to
    above: same structure, new tokens and treatments.
    ===================================================================== */
 :root {
-  --font: "Overpass", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "TollDot", "Overpass", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --bg: #eceee9;
   --card: #ffffff;
   --text: #121a15;
@@ -577,3 +577,22 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 .fb-shot-preview[hidden] { display: none; }
 .fb-shot-preview img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 #fb-shot-name { margin: 0; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Overpass draws "·" tight against the next word ("ONE WAY ·CLASS 1"); take
+   only that character from a plain system font, everything else stays Overpass. */
+@font-face { font-family: "TollDot"; src: local("Roboto"), local("Segoe UI"), local("Arial"), local("Helvetica"); unicode-range: U+00B7; }
+@font-face { font-family: "TollDot"; font-weight: 600 900; src: local("Roboto Bold"), local("Segoe UI Bold"), local("Arial Bold"), local("Helvetica Bold"); unicode-range: U+00B7; }
+
+/* v0.15: "About this toll" fold-out and the rate-dates table in the footer. */
+details.fare-more { margin-top: 4px; font-size: 0.85rem; color: var(--muted); }
+details.fare-more summary { cursor: pointer; font-weight: 600; }
+details.fare-more p { margin: 4px 0 0; line-height: 1.45; }
+details.as-of summary { cursor: pointer; }
+details.as-of table { margin-top: 6px; border-collapse: collapse; width: 100%; max-width: 420px; font-size: 0.85rem; }
+details.as-of th, details.as-of td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--line); }
+details.as-of th { font-weight: 700; color: var(--muted); border-top: 0; }
+#search::placeholder { font-size: 0.88em; }
+details.fare-more summary, details.as-of summary { list-style: none; }
+details.fare-more summary::-webkit-details-marker, details.as-of summary::-webkit-details-marker { display: none; }
+details.fare-more summary::after, details.as-of summary::after { content: " +"; color: var(--accent); font-weight: 700; }
+details.fare-more[open] summary::after, details.as-of[open] summary::after { content: " −"; }

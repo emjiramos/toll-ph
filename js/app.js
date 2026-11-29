@@ -815,6 +815,7 @@
     if (!current0 || current0 !== key) $("fuel-trip-km").value = "";
     current0 = key;
     current = { from: from, to: to, stops: via, round: roundBox.checked, go: go, back: back, total: total };
+    syncHash();
     $("compare-card").hidden = false;
     $("fuel-card").hidden = false;
     renderFuel();
@@ -908,6 +909,17 @@
         out.insertAdjacentHTML("afterbegin", "<strong>Copied.</strong> ");
       }, shown);
     } catch (e) { shown(); }
+  }
+  // A page opened from a trip link keeps that link in the address bar. When the
+  // trip changes (a map link, a new exit), update it, or refreshing or copying
+  // the address brings the old trip back. replaceState: no history entry and
+  // no hashchange.
+  function syncHash() {
+    if (!/^#t\./.test(location.hash || "") || !current || !history.replaceState) return;
+    var h = "#" + tripToken(current);
+    if (location.hash !== h) {
+      try { history.replaceState(null, "", h); } catch (e) { /* framed or file: leave it */ }
+    }
   }
   function readToken() {
     var m = /^#t\.([^~]+)~([^~]+)~c([123])~([ro])((?:~[^~]+)*)$/.exec(location.hash || "");

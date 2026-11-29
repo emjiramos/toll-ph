@@ -9,6 +9,12 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.13.1", date: "2026-11-29", title: "Trip links stay up to date",
+    items: [
+      ["The page address follows your trip.", "If you opened the app from a trip link and then changed the trip (pasted a map link or picked another exit), the address bar kept the old trip, so refreshing brought it back. It now updates with the trip on screen."]
+    ]
+  },
+  {
     version: "0.13.0", date: "2026-11-29", title: "Copy your map link again",
     items: [
       ["Copy the Google Maps or Waze link you pasted.", "When a trip came from a map link, a new button under \"Copy link to this trip\" copies that same link, so you can send the directions along with the toll. It's kept only while the page is open and is never saved or added to the trip link, since it can show addresses."]

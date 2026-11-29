@@ -506,7 +506,10 @@
     var hit = search(pt.name).filter(function (p) { return p[want]; })[0];
     return hit ? hit.id : null;
   }
-  function useMapLink(text) {
+  // The map link behind the trip on screen, so it can be copied again. Kept in
+  // memory only: never saved, never put in the share link (it can hold a home address).
+  var usedMapLink = null;
+  function useMapLink(text, pasted) {
     var out = $("search-note");
     if (!text.trim()) { out.textContent = ""; return; }
     var r = TollMapLink.parse(text);
@@ -517,7 +520,7 @@
       var stale = function () { return $("search").value.indexOf(asked) < 0; }; // box changed while waiting
       out.textContent = "Opening the short link…";
       expandShortLink(asked).then(function (full) {
-        if (!stale()) useMapLink(full);
+        if (!stale()) useMapLink(full, asked);
       }, function () {
         if (stale()) return;
         out.innerHTML = '<span class="warn-text">Couldn\'t open that short link right now.</span> ' +
@@ -564,6 +567,8 @@
       out.innerHTML = NO_ROAD_NOTE;
       return;
     }
+    var linkUrl = pasted || (text.match(/https?:\/\/\S+/) || [text.trim()])[0];
+    usedMapLink = { url: linkUrl, app: appName, from: plan.from, to: plan.to };
     load(plan.from, plan.to, roundBox.checked, undefined, []);
     $("search").value = "";
     var who = function (pt) { return pt && pt.name ? esc(pt.name.split(",")[0]) : "your start"; };
@@ -744,6 +749,11 @@
     var out = $("result"), from = fromSel.value, to = toSel.value;
     $("compare-out").textContent = "";
     $("share-out").textContent = "";
+    $("maplink-out").textContent = "";
+    // Offer the map link only while the trip on screen is still the one it gave.
+    var ml = usedMapLink, mlBtn = $("maplink-copy");
+    mlBtn.hidden = !(ml && ml.from === from && ml.to === to);
+    if (ml) mlBtn.textContent = "Copy " + ml.app + " link";
     clearTimeout(historyTimer);
     current = null;
     $("fuel-card").hidden = true;
@@ -881,9 +891,12 @@
     var base = !framed && web ? location.href.split("#")[0] : SHARE_BASE;
     return base + "#" + tripToken(current);
   }
-  $("share").addEventListener("click", function () {
-    if (!current) return;
-    var link = shareLink(), out = $("share-out");
+  $("share").addEventListener("click", function () { copyOut(current && shareLink(), $("share-out")); });
+  $("maplink-copy").addEventListener("click", function () { copyOut(usedMapLink && usedMapLink.url, $("maplink-out")); });
+  // Copy a link and show it in a box (selected, for copying by hand when the
+  // clipboard isn't allowed).
+  function copyOut(link, out) {
+    if (!link) return;
     function shown() {
       out.innerHTML = 'Link: <input class="share-link" readonly value="' + esc(link) + '">';
       var inp = out.querySelector("input");
@@ -895,7 +908,7 @@
         out.insertAdjacentHTML("afterbegin", "<strong>Copied.</strong> ");
       }, shown);
     } catch (e) { shown(); }
-  });
+  }
   function readToken() {
     var m = /^#t\.([^~]+)~([^~]+)~c([123])~([ro])((?:~[^~]+)*)$/.exec(location.hash || "");
     if (!m || !engine.place(m[1]) || !engine.place(m[2])) return null;

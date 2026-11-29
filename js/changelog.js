@@ -9,6 +9,12 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.13.0", date: "2026-11-29", title: "Copy your map link again",
+    items: [
+      ["Copy the Google Maps or Waze link you pasted.", "When a trip came from a map link, a new button under \"Copy link to this trip\" copies that same link, so you can send the directions along with the toll. It's kept only while the page is open and is never saved or added to the trip link, since it can show addresses."]
+    ]
+  },
+  {
     version: "0.12.1", date: "2026-11-29", title: "Better exit near your destination",
     items: [
       ["The exit now matches where you're actually going.", "The app used to measure local driving from the middle of the town, so two exits could look equally close. It now allows for how near your destination is to each exit. A trip to Malugay St in Makati now exits Skyway at Buendia, like Google Maps, instead of the SLEX at-grade road at Magallanes."]

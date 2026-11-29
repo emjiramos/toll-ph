@@ -180,6 +180,18 @@
           <span>Include the trip on screen</span>
         </label>
         <p id="fb-trip-preview" class="step-sub"></p>
+        <div class="fb-shot">
+          <span class="field-label">Screenshot (optional)</span>
+          <label class="chip-btn fb-shot-pick">
+            <input id="fb-shot" type="file" accept="image/*" hidden>
+            <span id="fb-shot-label">+ Add a screenshot</span>
+          </label>
+          <div id="fb-shot-preview" class="fb-shot-preview" hidden>
+            <img id="fb-shot-img" alt="Your screenshot">
+            <span id="fb-shot-name" class="step-sub"></span>
+            <button id="fb-shot-remove" class="chip-btn" type="button">Remove</button>
+          </div>
+        </div>
         <p id="fb-out" class="maplink-out" aria-live="polite"></p>
         <div class="fb-actions">
           <button id="fb-github" class="btn" type="button">Send on GitHub</button>

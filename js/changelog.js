@@ -9,6 +9,14 @@
 window.TOLLPH_PHASE = "Public beta";
 window.CHANGELOG = [
   {
+    version: "0.14.0", date: "2026-11-29", title: "Screenshots in feedback, tidier Find a place",
+    items: [
+      ["Add a screenshot to your feedback.", "Pick a picture on the Send feedback page. On phones, Email sends it through your share menu with the picture attached; on GitHub, the app tells you where to add it."],
+      ["Find a place is easier to read.", "After a map link or town search you now get a short \"Get on / Get off\" summary instead of a long paragraph, with any warning in its own box."],
+      ["Cleaner search results.", "Each result shows what it is and where it leads on separate lines, with the From / To / + Stop buttons underneath so the text isn't squeezed. Old messages clear when you start a new search."]
+    ]
+  },
+  {
     version: "0.13.1", date: "2026-11-29", title: "Trip links stay up to date",
     items: [
       ["The page address follows your trip.", "If you opened the app from a trip link and then changed the trip (pasted a map link or picked another exit), the address bar kept the old trip, so refreshing brought it back. It now updates with the trip on screen."]

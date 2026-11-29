@@ -339,11 +339,10 @@
     }
     load(plan.from, plan.to, roundBox.checked);
     ends.from = start; ends.to = end;
-    var bits = [];
-    if (typeof start === "object") bits.push("Toll entry for " + esc(start.name) + ": <strong>" + esc(label(engine.place(plan.from).name)) + "</strong> (" + esc(km(plan.offFrom)) + " away)");
-    if (typeof end === "object") bits.push("toll exit for " + esc(end.name) + ": <strong>" + esc(label(engine.place(plan.to).name)) + "</strong> (" + esc(km(plan.offTo)) + " away)");
-    note.innerHTML = bits.join("; ") + "." +
-      (plan.offFrom > 30 || plan.offTo > 30 ? ' <span class="warn-text">That\'s a long drive off the toll roads in this app, so check your map app\'s route too.</span>' : "");
+    note.innerHTML = pickNote({
+      plan: plan, startPt: typeof start === "object", endPt: typeof end === "object",
+      startName: typeof start === "object" ? start.name : "", endName: typeof end === "object" ? end.name : ""
+    });
   }
 
   /* ---------- Stops from search ---------- */
@@ -433,9 +432,9 @@
   }
   function pointRow(t, i, kind) {
     var nin = nearestPlace(t, "canEnter"), nout = nearestPlace(t, "canExit");
-    return '<li><div class="sr-text"><span class="sr-name">' + esc(t.name) + '</span><span class="leads">' +
-      esc((kind === "code" ? t.sub : (t.province ? t.province + " · " : "") + "town or city") + " · nearest toll plaza: " +
-        label(engine.place(nin.id).name) + " (" + km(Math.min(nin.km, nout.km)) + ")") + "</span></div>" +
+    return '<li><div class="sr-text"><span class="sr-name">' + esc(t.name) + "</span>" +
+      '<span class="leads">' + esc(kind === "code" ? t.sub : "Town or city" + (t.province && t.province !== t.name ? " in " + t.province : "")) + "</span>" +
+      '<span class="leads">Nearest toll plaza: ' + esc(label(engine.place(nin.id).name) + ", " + km(Math.min(nin.km, nout.km))) + "</span></div>" +
       actions('data-town="' + i + '"', true, true, true) + "</li>";
   }
   function renderSearch() {
@@ -449,6 +448,7 @@
       linkTimer = setTimeout(function () { useMapLink(q); }, 250);
       return;
     }
+    $("search-note").textContent = ""; // a new search: the last result's note is out of date
     list.hidden = false;
     var code = plusCodePoint(q);
     if (code) {
@@ -468,7 +468,8 @@
         engine.nodes[id].leadsTo.forEach(function (l) { if (leads.indexOf(l) < 0) leads.push(l); });
       });
       return "<li><div class=\"sr-text\"><span class=\"sr-name\">" + esc(label(p.name)) + "</span>" +
-        '<span class="leads">' + esc(p.group) + (leads.length ? " · → " + esc(leads.slice(0, 4).join(", ")) : "") + "</span></div>" +
+        '<span class="leads">' + esc(p.group) + "</span>" +
+        (leads.length ? '<span class="leads">Leads to ' + esc(leads.slice(0, 3).join(", ")) + "</span>" : "") + "</div>" +
         actions('data-place="' + esc(p.id) + '"', p.canEnter, p.canExit, p.canEnter && p.canExit) + "</li>";
     }).join("");
   }
@@ -495,6 +496,27 @@
     $("search").value = "";
     renderSearch();
   });
+
+  // The picked entry and exit as a short, scannable summary (Find a place).
+  // o: {head, plan, startName, endName, startPt, endPt, foot}
+  var FAR_KM = 30;
+  function pickNote(o) {
+    var p = o.plan;
+    function row(term, id, off, isPt, whose) {
+      return '<div class="pick-row"><dt>' + term + "</dt><dd><strong>" + esc(label(engine.place(id).name)) + "</strong>" +
+        (isPt ? '<span class="pick-off">' + esc(km(off)) + " from " + whose + "</span>" : "") + "</dd></div>";
+    }
+    var far = [];
+    if (o.startPt && p.offFrom > FAR_KM) far.push("your start is " + km(p.offFrom) + " from the nearest toll road in this app");
+    if (o.endPt && p.offTo > FAR_KM) far.push("your destination is " + km(p.offTo) + " from it");
+    return '<div class="pick">' +
+      (o.head ? '<p class="pick-head">' + o.head + "</p>" : "") +
+      '<dl class="pick-rows">' +
+      row("Get on", p.from, p.offFrom, o.startPt, o.startName ? esc(o.startName) : "your start") +
+      row("Get off", p.to, p.offTo, o.endPt, o.endName ? esc(o.endName) : "your destination") + "</dl>" +
+      (far.length ? '<p class="pick-warn">Heads up: ' + far.join(", and ") + ", so your actual route may join somewhere else.</p>" : "") +
+      (o.foot ? '<p class="pick-foot">' + o.foot + "</p>" : "") + "</div>";
+  }
 
   /* ---------- Paste a Google Maps / Waze link ---------- */
   // The link's start and end become the nearest toll entry and exit. The link
@@ -571,16 +593,14 @@
     usedMapLink = { url: linkUrl, app: appName, from: plan.from, to: plan.to };
     load(plan.from, plan.to, roundBox.checked, undefined, []);
     $("search").value = "";
-    var who = function (pt) { return pt && pt.name ? esc(pt.name.split(",")[0]) : "your start"; };
-    out.innerHTML = (r.from
-      ? "From " + esc(appName) + ": " + who(r.from) + " → " + (r.to && r.to.name ? esc(r.to.name.split(",")[0]) : "your destination") + ".<br>"
-      : esc(appName) + " shared only the destination, so your current entry is kept.<br>") +
-      "Toll entry: <strong>" + esc(label(engine.place(plan.from).name)) + "</strong>" +
-      (typeof start === "object" ? " (" + esc(km(plan.offFrom)) + " from your start)" : "") + ". " +
-      "Toll exit: <strong>" + esc(label(engine.place(plan.to).name)) + "</strong>" +
-      (typeof end === "object" ? " (" + esc(km(plan.offTo)) + " from your destination)" : "") + ". " +
-      "Check these match the route " + esc(appName) + " gives you." +
-      (plan.offFrom > 30 || plan.offTo > 30 ? ' <span class="warn-text">One end is far from the toll roads in this app, so your actual route may join somewhere else.</span>' : "");
+    var short = function (pt) { return pt && pt.name ? pt.name.split(",")[0] : ""; };
+    out.innerHTML = pickNote({
+      head: r.from
+        ? "From " + esc(appName) + ": " + (esc(short(r.from)) || "your start") + " → " + (esc(short(r.to)) || "your destination")
+        : esc(appName) + " shared only the destination, so your current entry is kept.",
+      plan: plan, startPt: typeof start === "object", endPt: typeof end === "object",
+      foot: "Check these match the route " + esc(appName) + " gives you."
+    });
   }
   // Ask Toll PH's link relay (relay/worker.js, a Cloudflare Worker) for the
   // full Google Maps link behind a short one. It only opens Google short
@@ -1123,20 +1143,55 @@
     $("fb-trip-preview").textContent = trip ? "Trip on screen: " + trip : "";
     $("fb-out").textContent = "";
   }
+  // A screenshot can't be uploaded from this page (there's no server). It is
+  // kept in memory only and goes out through the phone's share menu (email
+  // with it attached), or the sender adds it on GitHub or in their email.
+  var fbShot = null;
+  function canShareShot() {
+    try { return !!(fbShot && navigator.canShare && navigator.share && navigator.canShare({ files: [fbShot] })); } catch (e) { return false; }
+  }
+  function setShot(file) {
+    var old = $("fb-shot-img").src;
+    if (old && old.indexOf("blob:") === 0) URL.revokeObjectURL(old);
+    fbShot = file && /^image\//.test(file.type) ? file : null;
+    $("fb-shot-preview").hidden = !fbShot;
+    $("fb-shot-label").textContent = fbShot ? "Change screenshot" : "+ Add a screenshot";
+    $("fb-shot-img").src = fbShot ? URL.createObjectURL(fbShot) : "";
+    $("fb-shot-name").textContent = fbShot ? fbShot.name : "";
+    $("fb-email").textContent = fbShot && canShareShot() ? "Email with screenshot" : "No GitHub account? Email instead";
+    $("fb-out").textContent = "";
+  }
+  $("fb-shot").addEventListener("change", function () { setShot(this.files && this.files[0]); this.value = ""; });
+  $("fb-shot-remove").addEventListener("click", function () { setShot(null); });
   function sendFeedback(how) {
     var f = feedbackParts(), out = $("fb-out");
     if (!f) { out.innerHTML = '<span class="warn-text">Type your message first.</span>'; $("fb-text").focus(); return; }
+    if (fbShot) f.body = f.body.replace("\n---\n", "\n(Screenshot attached)\n---\n");
     var url = how === "github"
       ? FEEDBACK_ISSUES + "?title=" + encodeURIComponent(f.title) + "&body=" + encodeURIComponent(f.body)
       : "mailto:" + FEEDBACK_EMAIL + "?subject=" + encodeURIComponent("Toll PH: " + f.title) + "&body=" + encodeURIComponent(f.body);
+    var mail = "<a href=\"mailto:" + esc(FEEDBACK_EMAIL) + "\">" + esc(FEEDBACK_EMAIL) + "</a>";
     if (how === "github") {
       window.open(url, "_blank", "noopener");
-      out.innerHTML = "GitHub opened in a new tab with your message. Press <strong>Create</strong> there to send it. " +
+      out.innerHTML = "GitHub opened in a new tab with your message. " +
+        (fbShot ? "<strong>To add your screenshot:</strong> tap the message box there, then <strong>Paste, drop, or click to add files</strong> under it and pick the picture. " : "") +
+        "Press <strong>Create</strong> to send it. " +
         "Didn't open? <a href=\"" + esc(url) + "\" target=\"_blank\" rel=\"noopener\">Open GitHub</a>.";
+    } else if (canShareShot()) {
+      // The share menu has no "To" field, so the address goes in the message too.
+      navigator.share({ files: [fbShot], title: "Toll PH: " + f.title, text: "To: " + FEEDBACK_EMAIL + "\n\n" + f.body }).then(function () {
+        out.innerHTML = "Done. If your email app opened, check it's going to " + mail + ".";
+      }, function (e) {
+        if (e && e.name === "AbortError") { out.textContent = ""; return; }
+        location.href = url;
+        out.innerHTML = "Your email app should open with the message. Attach your screenshot there, then send it to " + mail + ".";
+      });
+      out.innerHTML = "Pick your email app (Gmail, for example) and send it to " + mail + ". The screenshot is attached.";
     } else {
       location.href = url;
-      out.innerHTML = "Your email app should open with the message ready to send. Nothing happened? Email it to " +
-        "<a href=\"mailto:" + esc(FEEDBACK_EMAIL) + "\">" + esc(FEEDBACK_EMAIL) + "</a>.";
+      out.innerHTML = "Your email app should open with the message ready to send." +
+        (fbShot ? " <strong>Attach your screenshot</strong> there before sending (this browser can't attach it for you)." : "") +
+        " Nothing happened? Email it to " + mail + ".";
     }
   }
   document.querySelectorAll(".fb-kinds [data-kind]").forEach(function (b) {
